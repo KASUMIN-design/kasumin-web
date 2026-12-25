@@ -32,7 +32,8 @@
     cursor: pointer;
     box-shadow: 0 0 0 1px rgba(30, 26, 22, 0.05), 0 8px 28px rgba(30, 26, 22, 0.14), 0 2px 6px rgba(30, 26, 22, 0.08);
   }
-  .stage img {
+  .stage img,
+  .stage video {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -44,6 +45,8 @@
     user-select: none;
   }
   .stage img.is-active { opacity: 1; }
+  .stage video { visibility: hidden; }
+  .stage video.is-active { opacity: 1; visibility: visible; pointer-events: auto; }
 
   /* 前へ / 次へ */
   .nav {
@@ -80,7 +83,7 @@
   /* ---- サムネイル ---- */
   .thumbs {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(7, 1fr);
     gap: 10px;
   }
   .thumb {
@@ -137,7 +140,8 @@ var ITEMS = [
   { src: 'plan.jpg',     thumb: 'plan_s.jpg',     label: 'Planning  平面プラン・ゾーニング' },
   { src: 'waiting.jpg',  thumb: 'waiting_s.jpg',  label: 'Perspective  待合室' },
   { src: 'clinic.jpg',   thumb: 'clinic_s.jpg',   label: 'Perspective  診療室' },
-  { src: 'material.jpg', thumb: 'material_s.jpg', label: 'Material Image  素材イメージ' }
+  { src: 'material.jpg', thumb: 'material_s.jpg', label: 'Material Image  素材イメージ' },
+  { src: 'dental_movie.mp4', thumb: 'dental_movie_s.jpg', label: 'Movie  動画' }
 ];
 
 var stage  = document.getElementById('stage');
@@ -147,12 +151,26 @@ var current = 0;
 var bigEls = [], thumbEls = [];
 
 ITEMS.forEach(function (item, i) {
-  var img = document.createElement('img');
-  img.src = item.src;
-  img.alt = item.label;
-  img.decoding = 'async';
-  stage.insertBefore(img, stage.firstChild);
-  bigEls[i] = img;
+  var el;
+  if (/\.(mp4|webm)$/i.test(item.src)) {
+    el = document.createElement('video');
+    el.controls = true;
+    el.preload = 'metadata';
+    el.poster = item.thumb;
+    el.setAttribute('playsinline', '');
+    el.setAttribute('aria-label', item.label);
+    // 動画の操作では次の画像へ進まない
+    el.addEventListener('click', function (e) { e.stopPropagation(); });
+    el.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
+    el.addEventListener('touchend', function (e) { e.stopPropagation(); }, { passive: true });
+  } else {
+    el = document.createElement('img');
+    el.alt = item.label;
+    el.decoding = 'async';
+  }
+  el.src = item.src;
+  stage.insertBefore(el, stage.firstChild);
+  bigEls[i] = el;
 
   var btn = document.createElement('button');
   btn.className = 'thumb';
@@ -167,7 +185,10 @@ ITEMS.forEach(function (item, i) {
 
 function show(i) {
   current = (i + ITEMS.length) % ITEMS.length;
-  bigEls.forEach(function (el, k) { el.classList.toggle('is-active', k === current); });
+  bigEls.forEach(function (el, k) {
+    el.classList.toggle('is-active', k === current);
+    if (el.tagName === 'VIDEO' && k !== current) el.pause();
+  });
   thumbEls.forEach(function (el, k) { el.classList.toggle('is-active', k === current); });
   count.textContent = (current + 1) + ' / ' + ITEMS.length;
 }
@@ -176,6 +197,7 @@ document.getElementById('prev').addEventListener('click', function (e) { e.stopP
 document.getElementById('next').addEventListener('click', function (e) { e.stopPropagation(); show(current + 1); });
 stage.addEventListener('click', function () { show(current + 1); });
 document.addEventListener('keydown', function (e) {
+  if (e.target.tagName === 'VIDEO') return;
   if (e.key === 'ArrowLeft')  show(current - 1);
   if (e.key === 'ArrowRight') show(current + 1);
 });
